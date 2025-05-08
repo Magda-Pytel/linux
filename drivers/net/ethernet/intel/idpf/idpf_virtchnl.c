@@ -2729,7 +2729,7 @@ int idpf_vport_init(struct idpf_vport *vport, struct idpf_vport_max_q *max_q)
 	err = idpf_ptp_get_vport_tstamps_caps(vport);
 	if (err) {
 		pci_dbg(vport->adapter->pdev, "Tx timestamping not supported\n");
-		return err;
+		return err == -EOPNOTSUPP ? 0 : err;
 	}
 
 	INIT_WORK(&vport->tstamp_task, idpf_tstamp_task);
