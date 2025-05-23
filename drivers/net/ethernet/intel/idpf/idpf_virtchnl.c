@@ -2255,14 +2255,13 @@ static int idpf_send_get_rx_ptype_msg(struct idpf_adapter *adapter)
 		libie_ctlq_release_rx_buf(&xn_params.recv_mem);
 		if (libie_cp_can_send_onstack(buf_size))
 			kfree(get_ptype_info);
+		xn_params.recv_mem = (struct kvec) {};
+		get_ptype_info = NULL;
 	}
 
 out:
 	adapter->splitq_pt_lkup = no_free_ptr(splitq_pt_lkup);
 	adapter->singleq_pt_lkup = no_free_ptr(singleq_pt_lkup);
-
-	return 0;
-
 free_rx_buf:
 	libie_ctlq_release_rx_buf(&xn_params.recv_mem);
 free_tx_buf:
