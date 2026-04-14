@@ -920,22 +920,21 @@ int libie_ctlq_xn_process_send(struct libie_ctlq_xn_send_params *params,
 		 FIELD_PREP(LIBIE_CTLQ_XN_INDEX_M, xn->index);
 
 	scoped_guard(spinlock, &params->ctlq->lock) {
-		if (!params->ctlq_msg || params->resp_cb) {
-			struct libie_ctlq_info *ctlq = params->ctlq;
+		struct libie_ctlq_info *ctlq = params->ctlq;
+		struct libie_ctlq_msg *ctlq_msg;
 
-			*ctlq->tx_msg[ctlq->next_to_use] =
-				params->ctlq_msg ? *params->ctlq_msg :
-				(struct libie_ctlq_msg) {
-					.opcode = LIBIE_CTLQ_SEND_MSG_TO_CP
-				};
-			params->ctlq_msg = ctlq->tx_msg[ctlq->next_to_use];
-		}
+		ctlq_msg = ctlq->tx_msg[ctlq->next_to_use];
+		if (params->ctlq_msg)
+			*ctlq_msg = *params->ctlq_msg;
+		else
+			/* Unused ctlq messages are zeroed */
+			ctlq_msg->opcode = LIBIE_CTLQ_SEND_MSG_TO_CP;
 
-		params->ctlq_msg->sw_cookie = cookie;
-		params->ctlq_msg->send_mem = *dma_mem;
-		params->ctlq_msg->data_len = buf_len;
-		params->ctlq_msg->chnl_opcode = params->chnl_opcode;
-		ret = libie_ctlq_send(params->ctlq, params->ctlq_msg, 1);
+		ctlq_msg->sw_cookie = cookie;
+		ctlq_msg->send_mem = *dma_mem;
+		ctlq_msg->data_len = buf_len;
+		ctlq_msg->chnl_opcode = params->chnl_opcode;
+		ret = libie_ctlq_send(params->ctlq, ctlq_msg, 1);
 	}
 
 	if (ret && !libie_cp_can_send_onstack(buf_len))
