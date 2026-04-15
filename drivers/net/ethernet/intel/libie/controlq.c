@@ -666,23 +666,6 @@ static void libie_ctlq_xn_push_free(struct libie_ctlq_xn_manager *xnm,
 }
 
 /**
- * libie_ctlq_xn_put - put an Xn that will not be used in the current thread
- * @xnm: Xn transaction manager
- * @xn: async xn entry to be put for now, not locked
- *
- * If the Xn manager is being shutdown, nothing will handle the related
- * async request.
- */
-static void libie_ctlq_xn_put(struct libie_ctlq_xn_manager *xnm,
-			      struct libie_ctlq_xn *xn)
-{
-	guard(spinlock)(&xnm->free_xns_bm_lock);
-
-	if (unlikely(xnm->shutdown))
-		__libie_ctlq_xn_push_free(xnm, xn);
-}
-
-/**
  * libie_ctlq_xn_deinit_dma - free the DMA memory allocated for send messages
  * @dev: device pointer
  * @xnm: pointer to the transaction manager
@@ -978,6 +961,10 @@ int libie_ctlq_xn_send(struct libie_ctlq_xn_send_params *params)
 	}
 
 	spin_lock(&xn->xn_lock);
+	if (xn->state == LIBIE_CTLQ_XN_SHUTDOWN) {
+		ret = -ENXIO;
+		goto unlock_xn;
+	}
 
 	xn->state = params->resp_cb ? LIBIE_CTLQ_XN_ASYNC :
 				      LIBIE_CTLQ_XN_WAITING;
@@ -999,10 +986,8 @@ int libie_ctlq_xn_send(struct libie_ctlq_xn_send_params *params)
 
 	spin_unlock(&xn->xn_lock);
 
-	if (params->resp_cb) {
-		libie_ctlq_xn_put(params->xnm, xn);
+	if (params->resp_cb)
 		return 0;
-	}
 
 	wait_for_completion_timeout(&xn->cmd_completion_event,
 				    msecs_to_jiffies(params->timeout_ms));
@@ -1029,6 +1014,7 @@ int libie_ctlq_xn_send(struct libie_ctlq_xn_send_params *params)
 release_xn:
 	xn->state = LIBIE_CTLQ_XN_IDLE;
 	reinit_completion(&xn->cmd_completion_event);
+unlock_xn:
 	spin_unlock(&xn->xn_lock);
 	libie_ctlq_xn_push_free(params->xnm, xn);
 free_buf:
@@ -1111,12 +1097,29 @@ void libie_ctlq_xn_shutdown(struct libie_ctlq_xn_manager *xnm)
 
 		spin_lock(&xn->xn_lock);
 
-		if (xn->state == LIBIE_CTLQ_XN_WAITING ||
-		    xn->state == LIBIE_CTLQ_XN_IDLE) {
+		switch (xn->state) {
+		/* if an idle xn is not free, it is about to be either
+		 * freed or initilized, prevent the latter and wait
+		 */
+		case LIBIE_CTLQ_XN_IDLE:
+			xn->state = LIBIE_CTLQ_XN_SHUTDOWN;
+			fallthrough;
+		/* waiting thread possibly needs a push to return the xn,
+		 * transaction will be reported as timed out
+		 */
+		case LIBIE_CTLQ_XN_WAITING:
 			complete(&xn->cmd_completion_event);
+			fallthrough;
+		/* these states will return the xn soon */
+		case LIBIE_CTLQ_XN_COMPLETED_SUCCESS:
+		case LIBIE_CTLQ_XN_COMPLETED_FAILED:
+		case LIBIE_CTLQ_XN_SHUTDOWN:
 			must_wait = true;
-		} else if (xn->state == LIBIE_CTLQ_XN_ASYNC) {
+			break;
+		/* no thread should reference async xns at this point */
+		case LIBIE_CTLQ_XN_ASYNC:
 			__libie_ctlq_xn_push_free(xnm, xn);
+			break;
 		}
 
 		spin_unlock(&xn->xn_lock);

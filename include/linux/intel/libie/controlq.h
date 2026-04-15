@@ -262,6 +262,7 @@ int libie_ctlq_post_rx_buffs(struct libie_ctlq_info *ctlq);
  * @LIBIE_CTLQ_XN_COMPLETED_SUCCESS: transaction completed with success
  * @LIBIE_CTLQ_XN_COMPLETED_FAILED: transaction completed with failure
  * @LIBIE_CTLQ_XN_ASYNC: asynchronous virtchnl message transaction type
+ * @LIBIE_CTLQ_XN_SHUTDOWN: transaction cannot be used anymore
  */
 enum libie_ctlq_xn_state {
 	LIBIE_CTLQ_XN_IDLE = 0,
@@ -269,6 +270,7 @@ enum libie_ctlq_xn_state {
 	LIBIE_CTLQ_XN_COMPLETED_SUCCESS,
 	LIBIE_CTLQ_XN_COMPLETED_FAILED,
 	LIBIE_CTLQ_XN_ASYNC,
+	LIBIE_CTLQ_XN_SHUTDOWN,
 };
 
 /**
