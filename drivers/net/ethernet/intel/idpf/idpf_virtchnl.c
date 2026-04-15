@@ -644,7 +644,7 @@ static int idpf_cfg_lan_memory_regions(struct idpf_adapter *adapter)
 
 		offset = le64_to_cpu(rcvd_regions->mem_reg[i].start_offset);
 		len = le64_to_cpu(rcvd_regions->mem_reg[i].size);
-		if (!libie_pci_map_mmio_region(mmio, offset, len)) {
+		if (size && !libie_pci_map_mmio_region(mmio, offset, len)) {
 			idpf_decfg_lan_memory_regions(adapter);
 			err = -EIO;
 			goto rel_rx_buf;
