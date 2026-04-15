@@ -2833,6 +2833,10 @@ static int idpf_send_get_rx_ptype_msg(struct idpf_adapter *adapter)
 			return err;
 
 		ptype_info = xn_params.recv_mem.iov_base;
+		if (xn_params.recv_mem.iov_len < sizeof(*ptype_info)) {
+			err = -EIO;
+			goto free_rx_buf;
+		}
 		ptypes_recvd += le16_to_cpu(ptype_info->num_ptypes);
 		if (ptypes_recvd > max_ptype) {
 			err = -EINVAL;
