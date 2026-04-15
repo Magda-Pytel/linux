@@ -539,6 +539,10 @@ static void libie_ctlq_fill_rx_msg(struct libie_ctlq_msg *msg,
 		FIELD_GET(LIBIE_CTLQ_DESC_VIRTCHNL_FLAGS, qword);
 
 	if (likely(msg->data_len)) {
+		if (unlikely(msg->data_len > LIBIE_CTLQ_MAX_BUF_LEN)) {
+			msg->data_len = LIBIE_CTLQ_MAX_BUF_LEN;
+			msg->chnl_retval = U32_MAX;
+		}
 		msg->recv_mem = (struct kvec) {
 			.iov_base = netmem_address(rx_buf->netmem),
 			.iov_len = msg->data_len,
