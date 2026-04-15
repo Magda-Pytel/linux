@@ -361,6 +361,10 @@ int idpf_ptp_get_vport_tstamps_caps(struct idpf_vport *vport)
 
 	rcv_tx_tstamp_caps = xn_params.recv_mem.iov_base;
 	reply_sz = xn_params.recv_mem.iov_len;
+	if (reply_sz < sizeof(*rcv_tx_tstamp_caps)) {
+		err = -EIO;
+		goto get_tstamp_caps_out;
+	}
 	num_latches = le16_to_cpu(rcv_tx_tstamp_caps->num_latches);
 	size = struct_size(rcv_tx_tstamp_caps, tstamp_latches, num_latches);
 	if (reply_sz != size) {
