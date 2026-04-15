@@ -2287,6 +2287,10 @@ int idpf_send_alloc_vectors_msg(struct idpf_adapter *adapter, u16 num_vectors)
 		return err;
 
 	rcvd_vec = xn_params.recv_mem.iov_base;
+	if (xn_params.recv_mem.iov_len < sizeof(*rcvd_vec)) {
+		err = -EIO;
+		goto free_rx_buf;
+	}
 
 	num_vchunks = le16_to_cpu(rcvd_vec->vchunks.num_vchunks);
 	size = struct_size(rcvd_vec, vchunks.vchunks, num_vchunks);
