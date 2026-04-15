@@ -728,7 +728,7 @@ int idpf_add_del_fsteer_filters(struct idpf_adapter *adapter,
 	}
 
 	send_sz = struct_size(rule, rule_info, rule_count);
-	err = idpf_send_mb_msg(adapter, &xn_params, rule, send_sz);
+	err = idpf_send_mb_msg_kfree(adapter, &xn_params, rule, send_sz);
 	if (err)
 		return err;
 
