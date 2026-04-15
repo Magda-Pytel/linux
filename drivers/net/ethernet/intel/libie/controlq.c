@@ -1065,7 +1065,7 @@ u32 libie_ctlq_xn_send_clean(const struct libie_ctlq_xn_clean_params *params)
 		qword = le64_to_cpu(desc->qword0);
 
 		if (!FIELD_GET(LIBIE_CTLQ_DESC_FLAG_DD, qword) &&
-		    !params->force)
+		    !(unlikely(params->force) && msg->data_len))
 			break;
 
 		dma_rmb();
