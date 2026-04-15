@@ -2506,7 +2506,7 @@ int idpf_send_get_set_rss_lut_msg(struct idpf_adapter *adapter,
 
 	if (!get)
 		goto free_rx_buf;
-	if (xn_params.recv_mem.iov_len < sizeof(struct virtchnl2_rss_lut)) {
+	if (xn_params.recv_mem.iov_len < sizeof(*recv_rl)) {
 		err = -EIO;
 		goto free_rx_buf;
 	}
@@ -2514,7 +2514,7 @@ int idpf_send_get_set_rss_lut_msg(struct idpf_adapter *adapter,
 	recv_rl = xn_params.recv_mem.iov_base;
 
 	lut_buf_size = le16_to_cpu(recv_rl->lut_entries) * sizeof(u32);
-	if (xn_params.recv_mem.iov_len < lut_buf_size) {
+	if (xn_params.recv_mem.iov_len < lut_buf_size + sizeof(*recv_rl)) {
 		err = -EIO;
 		goto free_rx_buf;
 	}
@@ -2534,7 +2534,7 @@ int idpf_send_get_set_rss_lut_msg(struct idpf_adapter *adapter,
 	}
 
 do_memcpy:
-	memcpy(rss_data->rss_lut, recv_rl->lut, rss_data->rss_lut_size);
+	memcpy(rss_data->rss_lut, recv_rl->lut, lut_buf_size);
 free_rx_buf:
 	libie_ctlq_release_rx_buf(&xn_params.recv_mem);
 
