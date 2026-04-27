@@ -893,7 +893,6 @@ int libie_ctlq_xn_process_send(struct libie_ctlq_xn_send_params *params,
 	void *buf = params->send_buf.iov_base;
 	struct libie_cp_dma_mem *dma_mem;
 	u16 cookie;
-	int ret;
 
 	if (!buf || !buf_len)
 		return -EOPNOTSUPP;
@@ -919,24 +918,28 @@ int libie_ctlq_xn_process_send(struct libie_ctlq_xn_send_params *params,
 		struct libie_ctlq_info *ctlq = params->ctlq;
 		struct libie_ctlq_msg *ctlq_msg;
 
+		if (!libie_ctlq_send_desc_avail(ctlq)) {
+			if (!libie_cp_can_send_onstack(buf_len))
+				libie_cp_unmap_dma_mem(dev, dma_mem);
+
+			return -EBUSY;
+		}
+
 		ctlq_msg = ctlq->tx_msg[ctlq->next_to_use];
 		if (params->ctlq_msg)
 			*ctlq_msg = *params->ctlq_msg;
 		else
-			/* Unused ctlq messages are zeroed */
+			/* Unused ctlq messages are aready zeroed */
 			ctlq_msg->opcode = LIBIE_CTLQ_SEND_MSG_TO_CP;
 
 		ctlq_msg->sw_cookie = cookie;
 		ctlq_msg->send_mem = *dma_mem;
 		ctlq_msg->data_len = buf_len;
 		ctlq_msg->chnl_opcode = params->chnl_opcode;
-		ret = libie_ctlq_send(params->ctlq, ctlq_msg, 1);
+		libie_ctlq_send(params->ctlq, 1);
 	}
 
-	if (ret && !libie_cp_can_send_onstack(buf_len))
-		libie_cp_unmap_dma_mem(dev, dma_mem);
-
-	return ret;
+	return 0;
 }
 
 /**
