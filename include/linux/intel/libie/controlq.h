@@ -243,8 +243,8 @@ struct libie_ctlq_info *libie_find_ctlq(struct libie_ctlq_ctx *ctx,
 					enum virtchnl2_queue_type type,
 					  int id);
 
-int libie_ctlq_send(struct libie_ctlq_info *ctlq,
-		    struct libie_ctlq_msg *q_msg, u32 num_q_msg);
+u32 libie_ctlq_send_desc_avail(const struct libie_ctlq_info *ctlq);
+void libie_ctlq_send(struct libie_ctlq_info *ctlq, u32 num_q_msg);
 u32 libie_ctlq_recv(struct libie_ctlq_info *ctlq, struct libie_ctlq_msg *msg,
 		    u32 num_q_msg);
 

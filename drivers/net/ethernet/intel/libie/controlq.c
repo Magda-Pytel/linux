@@ -465,33 +465,42 @@ static void libie_ctlq_tx_desc_from_msg(struct libie_ctlq_desc *desc,
 }
 
 /**
+ * libie_ctlq_send_desc_avail - get number of free descriptors on a Tx ctlq
+ * @ctlq: specific control queue which is going be used for sending messages
+ *
+ * The caller must hold ctlq->lock. Any dependant sending must be done
+ * in the same critical section.
+ *
+ * Return: number of available descriptors/messages on a given control queue.
+ */
+u32 libie_ctlq_send_desc_avail(const struct libie_ctlq_info *ctlq)
+{
+	u32 ntu = ctlq->next_to_use, ntc = ctlq->next_to_clean;
+
+	return (ntc > ntu ? 0 : ctlq->ring_len) + ntc - ntu - 1;
+}
+EXPORT_SYMBOL_NS_GPL(libie_ctlq_send_desc_avail, "LIBIE_CP");
+
+/**
  * libie_ctlq_send - send a message to Control Plane or Peer
  * @ctlq: specific control queue which is used for sending a message
- * @q_msg: array of queue messages to be sent
- * @num_q_msg: number of messages to send on control queue
+ * @num_q_msg: number of messages present to send on @ctlq,
+ *	       positive and no greater than the number of available descriptors
  *
- * The control queue will hold a reference to each send message until
- * the completion for that message has been cleaned.
+ * The caller must fill in @num_q_msg Tx messages staring at ntu beforehand.
  *
- * The caller must hold ctlq->lock.
+ * The caller must hold ctlq->lock. The intended pattern is to first check
+ * the number of descriptors available, then fill in the messages and perform
+ * send within a single critical section.
  *
  * Return: %0 on success, -%errno on failure.
  */
-int libie_ctlq_send(struct libie_ctlq_info *ctlq,
-		    struct libie_ctlq_msg *q_msg, u32 num_q_msg)
+void libie_ctlq_send(struct libie_ctlq_info *ctlq, u32 num_q_msg)
 {
-	u32 num_desc_avail, ntu;
-
-	ntu = ctlq->next_to_use;
-
-	num_desc_avail = (ctlq->next_to_clean > ntu ? 0 : ctlq->ring_len) +
-			  ctlq->next_to_clean - ntu - 1;
-
-	if (num_desc_avail < num_q_msg)
-		return -EBUSY;
+	u32 ntu = ctlq->next_to_use;
 
 	for (int i = 0; i < num_q_msg; i++) {
-		struct libie_ctlq_msg *msg = &q_msg[i];
+		struct libie_ctlq_msg *msg = ctlq->tx_msg[ntu];
 		struct libie_ctlq_desc *desc;
 
 		desc = &ctlq->descs[ntu];
@@ -502,8 +511,6 @@ int libie_ctlq_send(struct libie_ctlq_info *ctlq,
 	}
 	writel(ntu, ctlq->reg.tail);
 	ctlq->next_to_use = ntu;
-
-	return 0;
 }
 EXPORT_SYMBOL_NS_GPL(libie_ctlq_send, "LIBIE_CP");
 
